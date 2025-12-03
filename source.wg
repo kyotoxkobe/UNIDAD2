@@ -1,0 +1,26 @@
+Inicio pagina
+  titulo "Sistema de Gestion de Empleados"
+  linea
+  parrafo "Utilice este sistema para administrar la nomina."
+  parrafo "Esta es una prueba del crud."
+  
+  crud inicio
+    bdd EmpresaDB
+    tabla Departamentos
+    campo Nombre Texto Requerido Unico
+    campo DireccionDepa Texto Requerido Unico
+    campo Presupuesto Decimal
+  crud fin
+
+  crud inicio
+    bdd EmpresaDB
+    tabla Empleados
+    campo Nombre Texto Requerido
+    campo FechaIngreso Fecha
+    campo Direccion Texto Requerido
+    campo CP Texto Requerido
+    campo Salario Decimal
+    campo EsActivo Booleano
+    relacion DepartamentoID referencia Departamentos.id
+  crud fin
+fin pagina
