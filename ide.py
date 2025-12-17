@@ -9,28 +9,28 @@ def main(page: ft.Page):
 
 
     default_code = """Inicio pagina
-  titulo "Sistema de Gestion de Empleados"
+  titulo "Biblioteca Central Municipal"
+  imagen "https://inmofotos.es/wp-content/uploads/2021/10/foto-retrato-de-como-hacer-buenas-fotos-a-personas-1200x900.jpg"
   linea
-  parrafo "Utilice este sistema para administrar la nomina."
-  
+  parrafo "Administracion de catalogo de libros y autores."
+
   crud inicio
-    bdd EmpresaDB
-    tabla Departamentos
-    campo Nombre Texto Requerido Unico
-    campo DireccionDepa Texto Requerido Unico
-    campo Presupuesto Decimal
+    bdd BibliotecaDB
+    tabla Autores
+    campo Nombre Texto Requerido
+    campo Nacionalidad Texto
+    campo FechaNacimiento Fecha
   crud fin
 
   crud inicio
-    bdd EmpresaDB
-    tabla Empleados
-    campo Nombre Texto Requerido
-    campo FechaIngreso Fecha
-    campo Direccion Texto Requerido
-    campo CP Texto Requerido
-    campo Salario Decimal
-    campo EsActivo Booleano
-    relacion DepartamentoID referencia Departamentos.id
+    bdd BibliotecaDB
+    tabla Libros
+    campo ISBN Texto Requerido Unico
+    campo Titulo Texto Requerido
+    campo Paginas Entero
+    campo Precio Decimal
+    campo EnPrestamo Booleano
+    relacion AutorID referencia Autores.id
   crud fin
 fin pagina"""
 

@@ -1,5 +1,10 @@
 // Generated from WebGen.g4 by ANTLR 4.13.2
 
+import org.antlr.v4.runtime.*;
+import java.io.*;
+import java.util.*;
+
+
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.tree.ErrorNode;
 import org.antlr.v4.runtime.tree.TerminalNode;
@@ -40,61 +45,25 @@ public class WebGenBaseListener implements WebGenListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterTitulo(WebGenParser.TituloContext ctx) { }
+	@Override public void enterUiElement(WebGenParser.UiElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitTitulo(WebGenParser.TituloContext ctx) { }
+	@Override public void exitUiElement(WebGenParser.UiElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterParrafo(WebGenParser.ParrafoContext ctx) { }
+	@Override public void enterCrudBlock(WebGenParser.CrudBlockContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitParrafo(WebGenParser.ParrafoContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void enterLinea(WebGenParser.LineaContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void exitLinea(WebGenParser.LineaContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void enterImagen(WebGenParser.ImagenContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void exitImagen(WebGenParser.ImagenContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void enterBloqueCrud(WebGenParser.BloqueCrudContext ctx) { }
-	/**
-	 * {@inheritDoc}
-	 *
-	 * <p>The default implementation does nothing.</p>
-	 */
-	@Override public void exitBloqueCrud(WebGenParser.BloqueCrudContext ctx) { }
+	@Override public void exitCrudBlock(WebGenParser.CrudBlockContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *

@@ -15,7 +15,7 @@ echo "[2/5] Generando Parser/Lexer con ANTLR..."
 java -jar $ANTLR_JAR -Dlanguage=Java -visitor WebGen.g4
 
 echo "[3/5] Compilando código Java..."
-javac -cp $CLASSPATH *.java
+javac -cp $CLASSPATH WebGenLexer.java WebGenParser.java WebGenBaseVisitor.java WebGenBaseListener.java WebGenVisitor.java WebGenListener.java
 
 if [ $? -ne 0 ]; then
     echo "Error de compilación Java."
@@ -23,7 +23,7 @@ if [ $? -ne 0 ]; then
 fi
 
 echo "[4/5] Ejecutando Generador ..."
-java -cp $CLASSPATH:. WebGenCompiler "$1" "$OUTPUT_DIR"
+java -cp $CLASSPATH:. WebGenParser "$1" "$OUTPUT_DIR"
 
 if [ $? -ne 0 ]; then
     echo "Error en la generación."

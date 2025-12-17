@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'><title>WebGen App</title><link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css' rel='stylesheet'></head><body class='bg-light'><div class='container py-5'><?php include 'conexion.php';
+$id = $_GET['id'];
+$stmt = $pdo->prepare('SELECT * FROM Productos WHERE id = ?');
+$stmt->execute([$id]);
+$registro = $stmt->fetch(PDO::FETCH_ASSOC);
+?>
+<h2>Editar Registro en Productos</h2><form action='actualizar_Productos.php' method='POST' class='card p-4 shadow-sm'><input type='hidden' name='id' value='<?= $registro['id'] ?>'><div class='mb-3'><label class='form-label'>Nombre</label><input type='text' name='Nombre' class='form-control' required value='<?= $registro['Nombre'] ?>'></div><div class='mb-3'><label class='form-label'>Precio</label><input type='text' name='Precio' class='form-control' value='<?= $registro['Precio'] ?>'></div><div class='mb-3'><label class='form-label'>Ubicacion</label><input type='text' name='Ubicacion' class='form-control' value='<?= $registro['Ubicacion'] ?>'></div><div class='mb-3'><label class='form-label'>Categoria</label><input type='text' name='Categoria' class='form-control' value='<?= $registro['Categoria'] ?>'></div><button type='submit' class='btn btn-warning'>Actualizar</button> <a href='index.php' class='btn btn-secondary'>Cancelar</a></form></div><script src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js'></script></body></html>

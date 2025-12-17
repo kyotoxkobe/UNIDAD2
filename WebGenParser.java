@@ -1,4 +1,9 @@
 // Generated from WebGen.g4 by ANTLR 4.13.2
+
+import org.antlr.v4.runtime.*;
+import java.io.*;
+import java.util.*;
+
 import org.antlr.v4.runtime.atn.*;
 import org.antlr.v4.runtime.dfa.DFA;
 import org.antlr.v4.runtime.*;
@@ -93,6 +98,376 @@ public class WebGenParser extends Parser {
 	@Override
 	public ATN getATN() { return _ATN; }
 
+
+	    static class Field {
+	        String name;
+	        String type;
+	        List<String> constraints = new ArrayList<>();
+
+	        Field(String name, String type) {
+	            this.name = name;
+	            this.type = type;
+	        }
+	    }
+
+	    static class Relation {
+	        String fieldName;
+	        String refTable;
+	        String refField;
+
+	        Relation(String fieldName, String refTable, String refField) {
+	            this.fieldName = fieldName;
+	            this.refTable = refTable;
+	            this.refField = refField;
+	        }
+	    }
+
+	    static class CrudMetadata {
+	        String dbName;
+	        String tableName;
+	        List<Field> fields = new ArrayList<>();
+	        List<Relation> relations = new ArrayList<>();
+	    }
+
+	    static final String PV = "$"; // helper para escribir sigilo PHP sin que ANTLR lo interprete
+	    String outputDir = "./output_php";
+	    StringBuilder htmlContent = new StringBuilder();
+	    List<CrudMetadata> tables = new ArrayList<>();
+	    CrudMetadata currentCrud = null;
+
+	    public static void main(String[] args) throws Exception {
+	        if (args.length < 2) {
+	            System.err.println("Uso: java WebGenParser <archivo.wg> <directorio_salida>");
+	            return;
+	        }
+
+	        CharStream input = CharStreams.fromFileName(args[0]);
+	        WebGenLexer lexer = new WebGenLexer(input);
+	        CommonTokenStream tokens = new CommonTokenStream(lexer);
+	        WebGenParser parser = new WebGenParser(tokens);
+	        parser.outputDir = args[1];
+	        parser.program();
+	        System.out.println("Compilacion exitosa. Archivos generados en: " + args[1]);
+	    }
+
+	    private String textWithoutQuotes(String raw) {
+	        return raw == null ? "" : raw.replace("\"", "");
+	    }
+
+	    private void writeFile(String filepath, String content) throws IOException {
+	        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filepath))) {
+	            writer.write(content);
+	        }
+	    }
+
+	    private void generateFiles() throws IOException {
+	        File dir = new File(outputDir);
+	        if (!dir.exists()) {
+	            dir.mkdirs();
+	        }
+
+	        if (tables.isEmpty()) {
+	            return;
+	        }
+
+	        StringBuilder sql = new StringBuilder();
+	        String dbName = tables.get(0).dbName;
+	        sql.append("CREATE DATABASE IF NOT EXISTS ").append(dbName).append(";\n");
+	        sql.append("USE ").append(dbName).append(";\n");
+
+	        for (CrudMetadata table : tables) {
+	            sql.append("CREATE TABLE IF NOT EXISTS ").append(table.tableName).append(" (\n");
+	            sql.append("  id INT AUTO_INCREMENT PRIMARY KEY,\n");
+
+	            for (Field field : table.fields) {
+	                sql.append("  ").append(field.name).append(" ");
+	                switch (field.type) {
+	                    case "Texto":
+	                        sql.append("VARCHAR(255)");
+	                        break;
+	                    case "Entero":
+	                        sql.append("INT");
+	                        break;
+	                    case "Decimal":
+	                        sql.append("DECIMAL(10,2)");
+	                        break;
+	                    case "Fecha":
+	                        sql.append("DATE");
+	                        break;
+	                    case "Booleano":
+	                        sql.append("BOOLEAN");
+	                        break;
+	                    default:
+	                        sql.append("VARCHAR(255)");
+	                }
+
+	                if (field.constraints.contains("Requerido")) {
+	                    sql.append(" NOT NULL");
+	                }
+	                if (field.constraints.contains("Unico")) {
+	                    sql.append(" UNIQUE");
+	                }
+	                sql.append(",\n");
+	            }
+
+	            for (Relation rel : table.relations) {
+	                sql.append("  ").append(rel.fieldName).append(" INT,\n");
+	                sql.append("  FOREIGN KEY (").append(rel.fieldName).append(") REFERENCES ")
+	                        .append(rel.refTable).append("(").append(rel.refField).append("),\n");
+	            }
+
+	            sql.setLength(sql.length() - 2);
+	            sql.append("\n);\n");
+	        }
+	        writeFile(outputDir + "/database.sql", sql.toString());
+
+	        String phpConn = "<?php\n" +
+	            PV + "host = 'localhost';\n" +
+	            PV + "dbname = '" + dbName + "';\n" +
+	            PV + "username = 'root';\n" +
+	            PV + "password = '';\n" +
+	            "\n" +
+	            "try {\n" +
+	            "    " + PV + "pdo = new PDO(\"mysql:host=" + PV + "host;dbname=" + PV + "dbname;charset=utf8\", " + PV + "username, " + PV + "password);\n" +
+	            "    " + PV + "pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n" +
+	            "} catch (PDOException " + PV + "e) {\n" +
+	            "    die(\"Error de conexion: \" . " + PV + "e->getMessage());\n" +
+	            "}\n" +
+	            "?>";
+	        writeFile(outputDir + "/conexion.php", phpConn);
+
+	        String header = "<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'><title>WebGen App</title>" +
+	                "<link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css' rel='stylesheet'></head><body class='bg-light'><div class='container py-5'>";
+	        String footer = "</div><script src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js'></script></body></html>";
+
+	        writeFile(outputDir + "/index.php", header + htmlContent.toString() + footer);
+
+	        for (CrudMetadata table : tables) {
+	            String tName = table.tableName;
+
+	            StringBuilder tablePhp = new StringBuilder();
+	            tablePhp.append("<?php include 'conexion.php';\n");
+	            tablePhp.append(PV).append("stmt = ").append(PV).append("pdo->query('SELECT * FROM ").append(tName).append("');\n");
+	            tablePhp.append("?>\n");
+	            tablePhp.append("<table class='table table-striped table-hover'><thead><tr>");
+	            for (Field f : table.fields) {
+	                tablePhp.append("<th>").append(f.name).append("</th>");
+	            }
+	            tablePhp.append("<th>Acciones</th></tr></thead><tbody>\n");
+	                tablePhp.append("<?php while(" + PV + "row = " + PV + "stmt->fetch(PDO::FETCH_ASSOC)): ?>\n");
+	            tablePhp.append("<tr>\n");
+	            for (Field f : table.fields) {
+	                tablePhp.append("<td>");
+	                if (f.type.equals("Booleano")) {
+	                    tablePhp.append("<?= " + PV + "row['").append(f.name).append("'] ? 'Si' : 'No' ?>");
+	                } else {
+	                    tablePhp.append("<?= htmlspecialchars(" + PV + "row['").append(f.name).append("']) ?>");
+	                }
+	                tablePhp.append("</td>\n");
+	            }
+	            tablePhp.append("<td>");
+	                tablePhp.append("<a href='editar_" + tName
+	                    + ".php?id=<?= " + PV + "row['id'] ?>' class='btn btn-warning btn-sm me-2'>Editar</a>");
+	                tablePhp.append("<a href='eliminar_" + tName
+	                    + ".php?id=<?= " + PV + "row['id'] ?>' class='btn btn-danger btn-sm'>Eliminar</a>");
+	            tablePhp.append("</td>");
+	            tablePhp.append("</tr>\n<?php endwhile; ?></tbody></table>");
+	            writeFile(outputDir + "/tabla_dinamica_" + tName + ".php", tablePhp.toString());
+
+	            StringBuilder form = new StringBuilder(header);
+	            form.append("<h2>Nuevo Registro en " + tName + "</h2><form action='guardar_" + tName
+	                    + ".php' method='POST' class='card p-4 shadow-sm'>");
+
+	            for (Relation rel : table.relations) {
+	                form.append("<?php\n");
+	                form.append(PV + "stmt_" + rel.refTable + " = " + PV + "pdo->query('SELECT * FROM " + rel.refTable + "');\n");
+	                form.append(PV + rel.refTable + "_data = " + PV + "stmt_" + rel.refTable + "->fetchAll(PDO::FETCH_ASSOC);\n");
+	                form.append("?>\n");
+	            }
+
+	            for (Field f : table.fields) {
+	                form.append("<div class='mb-3'><label class='form-label'>").append(f.name).append("</label>");
+
+	                String inputType = "text";
+	                if (f.type.equals("Entero") || f.type.equals("Decimal")) {
+	                    inputType = "number";
+	                } else if (f.type.equals("Fecha")) {
+	                    inputType = "date";
+	                }
+
+	                String required = f.constraints.contains("Requerido") ? " required" : "";
+
+	                form.append("<input type='").append(inputType).append("' name='").append(f.name)
+	                        .append("' class='form-control'").append(required);
+	                if (f.type.equals("Decimal")) {
+	                    form.append(" step='0.01'");
+	                }
+
+	                form.append("></div>");
+	            }
+
+	            for (Relation rel : table.relations) {
+	                form.append("<div class='mb-3'><label class='form-label'>").append(rel.fieldName).append("</label>");
+	                form.append("<select name='").append(rel.fieldName).append("' class='form-select' required>\n");
+	                form.append("<option value=''>Seleccione...</option>\n");
+	                form.append("<?php foreach(").append(PV).append(rel.refTable).append("_data as ").append(PV).append("item): ?>\n");
+	                form.append(
+	                    "<option value='<?= " + PV + "item['id'] ?>'><?= isset(" + PV + "item['Nombre']) ? " + PV + "item['Nombre'] : " + PV + "item['id'] ?></option>\n");
+	                form.append("<?php endforeach; ?>\n");
+	                form.append("</select></div>");
+	            }
+
+	            form.append(
+	                    "<button type='submit' class='btn btn-primary'>Guardar</button> <a href='index.php' class='btn btn-secondary'>Cancelar</a>");
+	            form.append("</form>").append(footer);
+
+	            String fullForm = "<?php include 'conexion.php'; ?>\n" + form.toString();
+	            writeFile(outputDir + "/crear_" + tName + ".php", fullForm);
+
+	            StringBuilder editForm = new StringBuilder(header);
+	            editForm.append("<?php include 'conexion.php';\n");
+	            editForm.append(PV + "id = " + PV + "_GET['id'];\n");
+	            editForm.append(PV + "stmt = " + PV + "pdo->prepare('SELECT * FROM " + tName + " WHERE id = ?');\n");
+	            editForm.append(PV + "stmt->execute([" + PV + "id]);\n");
+	            editForm.append(PV + "registro = " + PV + "stmt->fetch(PDO::FETCH_ASSOC);\n");
+	            editForm.append("?>\n");
+
+	                    editForm.append("<h2>Editar Registro en " + tName + "</h2><form action='actualizar_" + tName
+	                        + ".php' method='POST' class='card p-4 shadow-sm'>");
+	                    editForm.append("<input type='hidden' name='id' value='<?= " + PV + "registro['id'] ?>'>");
+
+	            for (Relation rel : table.relations) {
+	                editForm.append("<?php\n");
+	                editForm.append(PV + "stmt_" + rel.refTable + " = " + PV + "pdo->query('SELECT * FROM " + rel.refTable + "');\n");
+	                editForm.append(PV + rel.refTable + "_data = " + PV + "stmt_" + rel.refTable + "->fetchAll(PDO::FETCH_ASSOC);\n");
+	                editForm.append("?>\n");
+	            }
+
+	            for (Field f : table.fields) {
+	                editForm.append("<div class='mb-3'><label class='form-label'>").append(f.name).append("</label>");
+
+	                String inputType = "text";
+	                if (f.type.equals("Entero") || f.type.equals("Decimal")) {
+	                    inputType = "number";
+	                } else if (f.type.equals("Fecha")) {
+	                    inputType = "date";
+	                }
+
+	                String required = f.constraints.contains("Requerido") ? " required" : "";
+
+	                editForm.append("<input type='").append(inputType).append("' name='").append(f.name)
+	                        .append("' class='form-control'").append(required);
+	                if (f.type.equals("Decimal")) {
+	                    editForm.append(" step='0.01'");
+	                }
+	                editForm.append(" value='<?= " + PV + "registro['").append(f.name).append("'] ?>'");
+
+	                editForm.append("></div>");
+	            }
+
+	            for (Relation rel : table.relations) {
+	                editForm.append("<div class='mb-3'><label class='form-label'>").append(rel.fieldName)
+	                        .append("</label>");
+	                editForm.append("<select name='").append(rel.fieldName).append("' class='form-select' required>\n");
+	                editForm.append("<option value=''>Seleccione...</option>\n");
+	                editForm.append("<?php foreach(").append(PV).append(rel.refTable).append("_data as ").append(PV).append("item): ?>\n");
+	                editForm.append("<option value='<?= " + PV + "item['id'] ?>' <?= (" + PV + "item['id'] == " + PV + "registro['")
+	                    .append(rel.fieldName).append("']) ? 'selected' : '' ?>");
+	                editForm.append("<?= isset(" + PV + "item['Nombre']) ? " + PV + "item['Nombre'] : " + PV + "item['id'] ?></option>\n");
+
+	                editForm.append("<?php endforeach; ?>\n");
+	                editForm.append("</select></div>");
+	            }
+
+	            editForm.append(
+	                    "<button type='submit' class='btn btn-warning'>Actualizar</button> <a href='index.php' class='btn btn-secondary'>Cancelar</a>");
+	            editForm.append("</form>").append(footer);
+	            writeFile(outputDir + "/editar_" + tName + ".php", editForm.toString());
+
+	            StringBuilder save = new StringBuilder("<?php\ninclude 'conexion.php';\n try {\n");
+	            save.append("  " + PV + "sql = \"INSERT INTO ").append(tName).append(" (");
+	            for (int i = 0; i < table.fields.size(); i++) {
+	                save.append(table.fields.get(i).name);
+	                if (i < table.fields.size() - 1) {
+	                    save.append(", ");
+	                }
+	            }
+	            for (Relation rel : table.relations) {
+	                save.append(", ").append(rel.fieldName);
+	            }
+
+	            save.append(") VALUES (");
+	            for (int i = 0; i < table.fields.size(); i++) {
+	                save.append("?");
+	                if (i < table.fields.size() - 1) {
+	                    save.append(", ");
+	                }
+	            }
+	            for (Relation rel : table.relations) {
+	                save.append(", ?");
+	            }
+	            save.append(")\";\n");
+
+	            save.append("  " + PV + "stmt = " + PV + "pdo->prepare(" + PV + "sql);\n");
+	            save.append("  " + PV + "stmt->execute([");
+	            for (int i = 0; i < table.fields.size(); i++) {
+	                save.append(PV).append("_POST['").append(table.fields.get(i).name).append("']");
+	                if (i < table.fields.size() - 1) {
+	                    save.append(", ");
+	                }
+	            }
+	            for (Relation rel : table.relations) {
+	                save.append(", ").append(PV).append("_POST['").append(rel.fieldName).append("']");
+	            }
+	            save.append("]);\n");
+	            save.append("  header('Location: index.php');\n");
+	            save.append("} catch (Exception " + PV + "e) { echo 'Error: ' . " + PV + "e->getMessage(); }\n?>");
+	            writeFile(outputDir + "/guardar_" + tName + ".php", save.toString());
+
+	            StringBuilder update = new StringBuilder("<?php\ninclude 'conexion.php';\n try {\n");
+	            update.append("  " + PV + "sql = \"UPDATE ").append(tName).append(" SET ");
+
+	            for (int i = 0; i < table.fields.size(); i++) {
+	                update.append(table.fields.get(i).name).append(" = ?");
+	                if (i < table.fields.size() - 1 || !table.relations.isEmpty()) {
+	                    update.append(", ");
+	                }
+	            }
+	            for (int i = 0; i < table.relations.size(); i++) {
+	                update.append(table.relations.get(i).fieldName).append(" = ?");
+	                if (i < table.relations.size() - 1) {
+	                    update.append(", ");
+	                }
+	            }
+
+	            update.append(" WHERE id = ?\";\n");
+
+	            update.append("  " + PV + "stmt = " + PV + "pdo->prepare(" + PV + "sql);\n");
+	            update.append("  " + PV + "stmt->execute([");
+
+	            for (Field f : table.fields) {
+	                update.append(PV).append("_POST['").append(f.name).append("'], ");
+	            }
+	            for (Relation rel : table.relations) {
+	                update.append(PV).append("_POST['").append(rel.fieldName).append("'], ");
+	            }
+	            update.append(PV).append("_POST['id']");
+
+	            update.append("]);\n");
+	                    update.append("  header('Location: index.php');\n");
+	                    update.append("} catch (Exception " + PV + "e) { echo 'Error: ' . " + PV + "e->getMessage(); }\n?>");
+	            writeFile(outputDir + "/actualizar_" + tName + ".php", update.toString());
+
+	            String del = "<?php include 'conexion.php';\n" +
+	                        "if(isset(" + PV + "_GET['id'])) {\n" +
+	                        "  " + PV + "stmt = " + PV + "pdo->prepare(\"DELETE FROM " + tName + " WHERE id = ?\");\n" +
+	                        "  " + PV + "stmt->execute([" + PV + "_GET['id']]);\n" +
+	                    "}\n" +
+	                    "header('Location: index.php');\n?>";
+	            writeFile(outputDir + "/eliminar_" + tName + ".php", del);
+	        }
+	    }
+
 	public WebGenParser(TokenStream input) {
 		super(input);
 		_interp = new ParserATNSimulator(this,_ATN,_decisionToDFA,_sharedContextCache);
@@ -100,7 +475,6 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class ProgramContext extends ParserRuleContext {
-		public TerminalNode EOF() { return getToken(WebGenParser.EOF, 0); }
 		public List<ElementContext> element() {
 			return getRuleContexts(ElementContext.class);
 		}
@@ -137,26 +511,26 @@ public class WebGenParser extends Parser {
 			match(T__0);
 			setState(21);
 			match(T__1);
-			setState(25);
+			 htmlContent.setLength(0); 
+			setState(26);
 			_errHandler.sync(this);
 			_la = _input.LA(1);
 			while ((((_la) & ~0x3f) == 0 && ((1L << _la) & 496L) != 0)) {
 				{
 				{
-				setState(22);
+				setState(23);
 				element();
 				}
 				}
-				setState(27);
+				setState(28);
 				_errHandler.sync(this);
 				_la = _input.LA(1);
 			}
-			setState(28);
-			match(T__2);
 			setState(29);
-			match(T__1);
+			match(T__2);
 			setState(30);
-			match(EOF);
+			match(T__1);
+			 try { generateFiles(); } catch (IOException e) { System.err.println("Error generando archivos: " + e.getMessage()); } 
 			}
 		}
 		catch (RecognitionException re) {
@@ -201,7 +575,7 @@ public class WebGenParser extends Parser {
 		ElementContext _localctx = new ElementContext(_ctx, getState());
 		enterRule(_localctx, 2, RULE_element);
 		try {
-			setState(34);
+			setState(35);
 			_errHandler.sync(this);
 			switch (_input.LA(1)) {
 			case T__3:
@@ -210,14 +584,14 @@ public class WebGenParser extends Parser {
 			case T__6:
 				enterOuterAlt(_localctx, 1);
 				{
-				setState(32);
+				setState(33);
 				uiElement();
 				}
 				break;
 			case T__7:
 				enterOuterAlt(_localctx, 2);
 				{
-				setState(33);
+				setState(34);
 				crudBlock();
 				}
 				break;
@@ -238,85 +612,25 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class UiElementContext extends ParserRuleContext {
+		public Token t;
+		public Token p;
+		public Token url;
+		public TerminalNode CONTENT() { return getToken(WebGenParser.CONTENT, 0); }
 		public UiElementContext(ParserRuleContext parent, int invokingState) {
 			super(parent, invokingState);
 		}
 		@Override public int getRuleIndex() { return RULE_uiElement; }
-	 
-		public UiElementContext() { }
-		public void copyFrom(UiElementContext ctx) {
-			super.copyFrom(ctx);
-		}
-	}
-	@SuppressWarnings("CheckReturnValue")
-	public static class TituloContext extends UiElementContext {
-		public TerminalNode CONTENT() { return getToken(WebGenParser.CONTENT, 0); }
-		public TituloContext(UiElementContext ctx) { copyFrom(ctx); }
 		@Override
 		public void enterRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterTitulo(this);
+			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterUiElement(this);
 		}
 		@Override
 		public void exitRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitTitulo(this);
+			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitUiElement(this);
 		}
 		@Override
 		public <T> T accept(ParseTreeVisitor<? extends T> visitor) {
-			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitTitulo(this);
-			else return visitor.visitChildren(this);
-		}
-	}
-	@SuppressWarnings("CheckReturnValue")
-	public static class ImagenContext extends UiElementContext {
-		public Token url;
-		public TerminalNode CONTENT() { return getToken(WebGenParser.CONTENT, 0); }
-		public ImagenContext(UiElementContext ctx) { copyFrom(ctx); }
-		@Override
-		public void enterRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterImagen(this);
-		}
-		@Override
-		public void exitRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitImagen(this);
-		}
-		@Override
-		public <T> T accept(ParseTreeVisitor<? extends T> visitor) {
-			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitImagen(this);
-			else return visitor.visitChildren(this);
-		}
-	}
-	@SuppressWarnings("CheckReturnValue")
-	public static class ParrafoContext extends UiElementContext {
-		public TerminalNode CONTENT() { return getToken(WebGenParser.CONTENT, 0); }
-		public ParrafoContext(UiElementContext ctx) { copyFrom(ctx); }
-		@Override
-		public void enterRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterParrafo(this);
-		}
-		@Override
-		public void exitRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitParrafo(this);
-		}
-		@Override
-		public <T> T accept(ParseTreeVisitor<? extends T> visitor) {
-			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitParrafo(this);
-			else return visitor.visitChildren(this);
-		}
-	}
-	@SuppressWarnings("CheckReturnValue")
-	public static class LineaContext extends UiElementContext {
-		public LineaContext(UiElementContext ctx) { copyFrom(ctx); }
-		@Override
-		public void enterRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterLinea(this);
-		}
-		@Override
-		public void exitRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitLinea(this);
-		}
-		@Override
-		public <T> T accept(ParseTreeVisitor<? extends T> visitor) {
-			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitLinea(this);
+			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitUiElement(this);
 			else return visitor.visitChildren(this);
 		}
 	}
@@ -325,45 +639,45 @@ public class WebGenParser extends Parser {
 		UiElementContext _localctx = new UiElementContext(_ctx, getState());
 		enterRule(_localctx, 4, RULE_uiElement);
 		try {
-			setState(43);
+			setState(48);
 			_errHandler.sync(this);
 			switch (_input.LA(1)) {
 			case T__3:
-				_localctx = new TituloContext(_localctx);
 				enterOuterAlt(_localctx, 1);
 				{
-				setState(36);
-				match(T__3);
 				setState(37);
-				match(CONTENT);
+				match(T__3);
+				setState(38);
+				((UiElementContext)_localctx).t = match(CONTENT);
+				 htmlContent.append("<h1 class='my-4 display-4 text-primary'>").append(textWithoutQuotes((((UiElementContext)_localctx).t!=null?((UiElementContext)_localctx).t.getText():null))).append("</h1>\n"); 
 				}
 				break;
 			case T__4:
-				_localctx = new ParrafoContext(_localctx);
 				enterOuterAlt(_localctx, 2);
 				{
-				setState(38);
+				setState(40);
 				match(T__4);
-				setState(39);
-				match(CONTENT);
+				setState(41);
+				((UiElementContext)_localctx).p = match(CONTENT);
+				 htmlContent.append("<p class='lead'>").append(textWithoutQuotes((((UiElementContext)_localctx).p!=null?((UiElementContext)_localctx).p.getText():null))).append("</p>\n"); 
 				}
 				break;
 			case T__5:
-				_localctx = new LineaContext(_localctx);
 				enterOuterAlt(_localctx, 3);
 				{
-				setState(40);
+				setState(43);
 				match(T__5);
+				 htmlContent.append("<hr class='my-4'>\n"); 
 				}
 				break;
 			case T__6:
-				_localctx = new ImagenContext(_localctx);
 				enterOuterAlt(_localctx, 4);
 				{
-				setState(41);
+				setState(45);
 				match(T__6);
-				setState(42);
-				((ImagenContext)_localctx).url = match(CONTENT);
+				setState(46);
+				((UiElementContext)_localctx).url = match(CONTENT);
+				 htmlContent.append("<img src='").append(textWithoutQuotes((((UiElementContext)_localctx).url!=null?((UiElementContext)_localctx).url.getText():null))).append("' class='img-fluid rounded shadow mb-3' alt='imagen generada'>\n"); 
 				}
 				break;
 			default:
@@ -383,18 +697,6 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class CrudBlockContext extends ParserRuleContext {
-		public CrudBlockContext(ParserRuleContext parent, int invokingState) {
-			super(parent, invokingState);
-		}
-		@Override public int getRuleIndex() { return RULE_crudBlock; }
-	 
-		public CrudBlockContext() { }
-		public void copyFrom(CrudBlockContext ctx) {
-			super.copyFrom(ctx);
-		}
-	}
-	@SuppressWarnings("CheckReturnValue")
-	public static class BloqueCrudContext extends CrudBlockContext {
 		public DbDeclContext dbDecl() {
 			return getRuleContext(DbDeclContext.class,0);
 		}
@@ -413,18 +715,21 @@ public class WebGenParser extends Parser {
 		public RelationDeclContext relationDecl(int i) {
 			return getRuleContext(RelationDeclContext.class,i);
 		}
-		public BloqueCrudContext(CrudBlockContext ctx) { copyFrom(ctx); }
+		public CrudBlockContext(ParserRuleContext parent, int invokingState) {
+			super(parent, invokingState);
+		}
+		@Override public int getRuleIndex() { return RULE_crudBlock; }
 		@Override
 		public void enterRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterBloqueCrud(this);
+			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).enterCrudBlock(this);
 		}
 		@Override
 		public void exitRule(ParseTreeListener listener) {
-			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitBloqueCrud(this);
+			if ( listener instanceof WebGenListener ) ((WebGenListener)listener).exitCrudBlock(this);
 		}
 		@Override
 		public <T> T accept(ParseTreeVisitor<? extends T> visitor) {
-			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitBloqueCrud(this);
+			if ( visitor instanceof WebGenVisitor ) return ((WebGenVisitor<? extends T>)visitor).visitCrudBlock(this);
 			else return visitor.visitChildren(this);
 		}
 	}
@@ -434,49 +739,58 @@ public class WebGenParser extends Parser {
 		enterRule(_localctx, 6, RULE_crudBlock);
 		int _la;
 		try {
-			_localctx = new BloqueCrudContext(_localctx);
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(45);
+			setState(50);
 			match(T__7);
-			setState(46);
+			setState(51);
 			match(T__8);
-			setState(47);
+			 currentCrud = new CrudMetadata(); 
+			setState(53);
 			dbDecl();
-			setState(48);
+			setState(54);
 			tableDecl();
-			setState(50); 
+			setState(56); 
 			_errHandler.sync(this);
 			_la = _input.LA(1);
 			do {
 				{
 				{
-				setState(49);
+				setState(55);
 				fieldDecl();
 				}
 				}
-				setState(52); 
+				setState(58); 
 				_errHandler.sync(this);
 				_la = _input.LA(1);
 			} while ( _la==T__11 );
-			setState(57);
+			setState(63);
 			_errHandler.sync(this);
 			_la = _input.LA(1);
 			while (_la==T__12) {
 				{
 				{
-				setState(54);
+				setState(60);
 				relationDecl();
 				}
 				}
-				setState(59);
+				setState(65);
 				_errHandler.sync(this);
 				_la = _input.LA(1);
 			}
-			setState(60);
+			setState(66);
 			match(T__7);
-			setState(61);
+			setState(67);
 			match(T__2);
+
+			            tables.add(currentCrud);
+			            htmlContent.append("<div class='card mb-5'><div class='card-header'>Gestion de " + currentCrud.tableName + "</div>");
+			            htmlContent.append("<div class='card-body'>");
+			            htmlContent.append("<a href='crear_" + currentCrud.tableName + ".php' class='btn btn-success mb-3'>Nuevo Registro</a>");
+			            htmlContent.append("<?php include 'tabla_dinamica_" + currentCrud.tableName + ".php'; ?>");
+			            htmlContent.append("</div></div>");
+			            currentCrud = null;
+			        
 			}
 		}
 		catch (RecognitionException re) {
@@ -492,6 +806,7 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class DbDeclContext extends ParserRuleContext {
+		public Token ID;
 		public TerminalNode ID() { return getToken(WebGenParser.ID, 0); }
 		public DbDeclContext(ParserRuleContext parent, int invokingState) {
 			super(parent, invokingState);
@@ -518,10 +833,11 @@ public class WebGenParser extends Parser {
 		try {
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(63);
+			setState(70);
 			match(T__9);
-			setState(64);
-			match(ID);
+			setState(71);
+			((DbDeclContext)_localctx).ID = match(ID);
+			 currentCrud.dbName = (((DbDeclContext)_localctx).ID!=null?((DbDeclContext)_localctx).ID.getText():null); 
 			}
 		}
 		catch (RecognitionException re) {
@@ -537,6 +853,7 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class TableDeclContext extends ParserRuleContext {
+		public Token ID;
 		public TerminalNode ID() { return getToken(WebGenParser.ID, 0); }
 		public TableDeclContext(ParserRuleContext parent, int invokingState) {
 			super(parent, invokingState);
@@ -563,10 +880,11 @@ public class WebGenParser extends Parser {
 		try {
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(66);
+			setState(74);
 			match(T__10);
-			setState(67);
-			match(ID);
+			setState(75);
+			((TableDeclContext)_localctx).ID = match(ID);
+			 currentCrud.tableName = (((TableDeclContext)_localctx).ID!=null?((TableDeclContext)_localctx).ID.getText():null); 
 			}
 		}
 		catch (RecognitionException re) {
@@ -582,6 +900,10 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class FieldDeclContext extends ParserRuleContext {
+		public Token ID;
+		public TypeContext t;
+		public ConstraintContext constraint;
+		public List<ConstraintContext> cns = new ArrayList<ConstraintContext>();
 		public TerminalNode ID() { return getToken(WebGenParser.ID, 0); }
 		public TypeContext type() {
 			return getRuleContext(TypeContext.class,0);
@@ -618,26 +940,36 @@ public class WebGenParser extends Parser {
 		try {
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(69);
+			setState(78);
 			match(T__11);
-			setState(70);
-			match(ID);
-			setState(71);
-			type();
-			setState(75);
+			setState(79);
+			((FieldDeclContext)_localctx).ID = match(ID);
+			setState(80);
+			((FieldDeclContext)_localctx).t = type();
+			setState(84);
 			_errHandler.sync(this);
 			_la = _input.LA(1);
 			while (_la==T__20 || _la==T__21) {
 				{
 				{
-				setState(72);
-				constraint();
+				setState(81);
+				((FieldDeclContext)_localctx).constraint = constraint();
+				((FieldDeclContext)_localctx).cns.add(((FieldDeclContext)_localctx).constraint);
 				}
 				}
-				setState(77);
+				setState(86);
 				_errHandler.sync(this);
 				_la = _input.LA(1);
 			}
+
+			          Field f = new Field((((FieldDeclContext)_localctx).ID!=null?((FieldDeclContext)_localctx).ID.getText():null), (((FieldDeclContext)_localctx).t!=null?_input.getText(((FieldDeclContext)_localctx).t.start,((FieldDeclContext)_localctx).t.stop):null));
+			          if (((FieldDeclContext)_localctx).cns != null) {
+			              for (ConstraintContext c : ((FieldDeclContext)_localctx).cns) {
+			                  f.constraints.add(c.getText());
+			              }
+			          }
+			          currentCrud.fields.add(f);
+			      
 			}
 		}
 		catch (RecognitionException re) {
@@ -653,6 +985,7 @@ public class WebGenParser extends Parser {
 
 	@SuppressWarnings("CheckReturnValue")
 	public static class RelationDeclContext extends ParserRuleContext {
+		public Token ID;
 		public List<TerminalNode> ID() { return getTokens(WebGenParser.ID); }
 		public TerminalNode ID(int i) {
 			return getToken(WebGenParser.ID, i);
@@ -682,18 +1015,19 @@ public class WebGenParser extends Parser {
 		try {
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(78);
+			setState(89);
 			match(T__12);
-			setState(79);
-			match(ID);
-			setState(80);
+			setState(90);
+			((RelationDeclContext)_localctx).ID = match(ID);
+			setState(91);
 			match(T__13);
-			setState(81);
-			match(ID);
-			setState(82);
+			setState(92);
+			((RelationDeclContext)_localctx).ID = match(ID);
+			setState(93);
 			match(T__14);
-			setState(83);
-			match(ID);
+			setState(94);
+			((RelationDeclContext)_localctx).ID = match(ID);
+			 currentCrud.relations.add(new Relation(((RelationDeclContext)_localctx).ID(0).getText(), ((RelationDeclContext)_localctx).ID(1).getText(), ((RelationDeclContext)_localctx).ID(2).getText())); 
 			}
 		}
 		catch (RecognitionException re) {
@@ -735,7 +1069,7 @@ public class WebGenParser extends Parser {
 		try {
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(85);
+			setState(97);
 			_la = _input.LA(1);
 			if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 2031616L) != 0)) ) {
 			_errHandler.recoverInline(this);
@@ -786,7 +1120,7 @@ public class WebGenParser extends Parser {
 		try {
 			enterOuterAlt(_localctx, 1);
 			{
-			setState(87);
+			setState(99);
 			_la = _input.LA(1);
 			if ( !(_la==T__20 || _la==T__21) ) {
 			_errHandler.recoverInline(this);
@@ -810,57 +1144,64 @@ public class WebGenParser extends Parser {
 	}
 
 	public static final String _serializedATN =
-		"\u0004\u0001\u0019Z\u0002\u0000\u0007\u0000\u0002\u0001\u0007\u0001\u0002"+
+		"\u0004\u0001\u0019f\u0002\u0000\u0007\u0000\u0002\u0001\u0007\u0001\u0002"+
 		"\u0002\u0007\u0002\u0002\u0003\u0007\u0003\u0002\u0004\u0007\u0004\u0002"+
 		"\u0005\u0007\u0005\u0002\u0006\u0007\u0006\u0002\u0007\u0007\u0007\u0002"+
-		"\b\u0007\b\u0002\t\u0007\t\u0001\u0000\u0001\u0000\u0001\u0000\u0005\u0000"+
-		"\u0018\b\u0000\n\u0000\f\u0000\u001b\t\u0000\u0001\u0000\u0001\u0000\u0001"+
-		"\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0003\u0001#\b\u0001\u0001"+
-		"\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001"+
-		"\u0002\u0003\u0002,\b\u0002\u0001\u0003\u0001\u0003\u0001\u0003\u0001"+
-		"\u0003\u0001\u0003\u0004\u00033\b\u0003\u000b\u0003\f\u00034\u0001\u0003"+
-		"\u0005\u00038\b\u0003\n\u0003\f\u0003;\t\u0003\u0001\u0003\u0001\u0003"+
-		"\u0001\u0003\u0001\u0004\u0001\u0004\u0001\u0004\u0001\u0005\u0001\u0005"+
-		"\u0001\u0005\u0001\u0006\u0001\u0006\u0001\u0006\u0001\u0006\u0005\u0006"+
-		"J\b\u0006\n\u0006\f\u0006M\t\u0006\u0001\u0007\u0001\u0007\u0001\u0007"+
+		"\b\u0007\b\u0002\t\u0007\t\u0001\u0000\u0001\u0000\u0001\u0000\u0001\u0000"+
+		"\u0005\u0000\u0019\b\u0000\n\u0000\f\u0000\u001c\t\u0000\u0001\u0000\u0001"+
+		"\u0000\u0001\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0003\u0001$\b"+
+		"\u0001\u0001\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001"+
+		"\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0001\u0002\u0003"+
+		"\u00021\b\u0002\u0001\u0003\u0001\u0003\u0001\u0003\u0001\u0003\u0001"+
+		"\u0003\u0001\u0003\u0004\u00039\b\u0003\u000b\u0003\f\u0003:\u0001\u0003"+
+		"\u0005\u0003>\b\u0003\n\u0003\f\u0003A\t\u0003\u0001\u0003\u0001\u0003"+
+		"\u0001\u0003\u0001\u0003\u0001\u0004\u0001\u0004\u0001\u0004\u0001\u0004"+
+		"\u0001\u0005\u0001\u0005\u0001\u0005\u0001\u0005\u0001\u0006\u0001\u0006"+
+		"\u0001\u0006\u0001\u0006\u0005\u0006S\b\u0006\n\u0006\f\u0006V\t\u0006"+
+		"\u0001\u0006\u0001\u0006\u0001\u0007\u0001\u0007\u0001\u0007\u0001\u0007"+
 		"\u0001\u0007\u0001\u0007\u0001\u0007\u0001\u0007\u0001\b\u0001\b\u0001"+
 		"\t\u0001\t\u0001\t\u0000\u0000\n\u0000\u0002\u0004\u0006\b\n\f\u000e\u0010"+
-		"\u0012\u0000\u0002\u0001\u0000\u0010\u0014\u0001\u0000\u0015\u0016W\u0000"+
-		"\u0014\u0001\u0000\u0000\u0000\u0002\"\u0001\u0000\u0000\u0000\u0004+"+
-		"\u0001\u0000\u0000\u0000\u0006-\u0001\u0000\u0000\u0000\b?\u0001\u0000"+
-		"\u0000\u0000\nB\u0001\u0000\u0000\u0000\fE\u0001\u0000\u0000\u0000\u000e"+
-		"N\u0001\u0000\u0000\u0000\u0010U\u0001\u0000\u0000\u0000\u0012W\u0001"+
-		"\u0000\u0000\u0000\u0014\u0015\u0005\u0001\u0000\u0000\u0015\u0019\u0005"+
-		"\u0002\u0000\u0000\u0016\u0018\u0003\u0002\u0001\u0000\u0017\u0016\u0001"+
-		"\u0000\u0000\u0000\u0018\u001b\u0001\u0000\u0000\u0000\u0019\u0017\u0001"+
-		"\u0000\u0000\u0000\u0019\u001a\u0001\u0000\u0000\u0000\u001a\u001c\u0001"+
-		"\u0000\u0000\u0000\u001b\u0019\u0001\u0000\u0000\u0000\u001c\u001d\u0005"+
-		"\u0003\u0000\u0000\u001d\u001e\u0005\u0002\u0000\u0000\u001e\u001f\u0005"+
-		"\u0000\u0000\u0001\u001f\u0001\u0001\u0000\u0000\u0000 #\u0003\u0004\u0002"+
-		"\u0000!#\u0003\u0006\u0003\u0000\" \u0001\u0000\u0000\u0000\"!\u0001\u0000"+
-		"\u0000\u0000#\u0003\u0001\u0000\u0000\u0000$%\u0005\u0004\u0000\u0000"+
-		"%,\u0005\u0018\u0000\u0000&\'\u0005\u0005\u0000\u0000\',\u0005\u0018\u0000"+
-		"\u0000(,\u0005\u0006\u0000\u0000)*\u0005\u0007\u0000\u0000*,\u0005\u0018"+
-		"\u0000\u0000+$\u0001\u0000\u0000\u0000+&\u0001\u0000\u0000\u0000+(\u0001"+
-		"\u0000\u0000\u0000+)\u0001\u0000\u0000\u0000,\u0005\u0001\u0000\u0000"+
-		"\u0000-.\u0005\b\u0000\u0000./\u0005\t\u0000\u0000/0\u0003\b\u0004\u0000"+
-		"02\u0003\n\u0005\u000013\u0003\f\u0006\u000021\u0001\u0000\u0000\u0000"+
-		"34\u0001\u0000\u0000\u000042\u0001\u0000\u0000\u000045\u0001\u0000\u0000"+
-		"\u000059\u0001\u0000\u0000\u000068\u0003\u000e\u0007\u000076\u0001\u0000"+
-		"\u0000\u00008;\u0001\u0000\u0000\u000097\u0001\u0000\u0000\u00009:\u0001"+
-		"\u0000\u0000\u0000:<\u0001\u0000\u0000\u0000;9\u0001\u0000\u0000\u0000"+
-		"<=\u0005\b\u0000\u0000=>\u0005\u0003\u0000\u0000>\u0007\u0001\u0000\u0000"+
-		"\u0000?@\u0005\n\u0000\u0000@A\u0005\u0017\u0000\u0000A\t\u0001\u0000"+
-		"\u0000\u0000BC\u0005\u000b\u0000\u0000CD\u0005\u0017\u0000\u0000D\u000b"+
-		"\u0001\u0000\u0000\u0000EF\u0005\f\u0000\u0000FG\u0005\u0017\u0000\u0000"+
-		"GK\u0003\u0010\b\u0000HJ\u0003\u0012\t\u0000IH\u0001\u0000\u0000\u0000"+
-		"JM\u0001\u0000\u0000\u0000KI\u0001\u0000\u0000\u0000KL\u0001\u0000\u0000"+
-		"\u0000L\r\u0001\u0000\u0000\u0000MK\u0001\u0000\u0000\u0000NO\u0005\r"+
-		"\u0000\u0000OP\u0005\u0017\u0000\u0000PQ\u0005\u000e\u0000\u0000QR\u0005"+
-		"\u0017\u0000\u0000RS\u0005\u000f\u0000\u0000ST\u0005\u0017\u0000\u0000"+
-		"T\u000f\u0001\u0000\u0000\u0000UV\u0007\u0000\u0000\u0000V\u0011\u0001"+
-		"\u0000\u0000\u0000WX\u0007\u0001\u0000\u0000X\u0013\u0001\u0000\u0000"+
-		"\u0000\u0006\u0019\"+49K";
+		"\u0012\u0000\u0002\u0001\u0000\u0010\u0014\u0001\u0000\u0015\u0016c\u0000"+
+		"\u0014\u0001\u0000\u0000\u0000\u0002#\u0001\u0000\u0000\u0000\u00040\u0001"+
+		"\u0000\u0000\u0000\u00062\u0001\u0000\u0000\u0000\bF\u0001\u0000\u0000"+
+		"\u0000\nJ\u0001\u0000\u0000\u0000\fN\u0001\u0000\u0000\u0000\u000eY\u0001"+
+		"\u0000\u0000\u0000\u0010a\u0001\u0000\u0000\u0000\u0012c\u0001\u0000\u0000"+
+		"\u0000\u0014\u0015\u0005\u0001\u0000\u0000\u0015\u0016\u0005\u0002\u0000"+
+		"\u0000\u0016\u001a\u0006\u0000\uffff\uffff\u0000\u0017\u0019\u0003\u0002"+
+		"\u0001\u0000\u0018\u0017\u0001\u0000\u0000\u0000\u0019\u001c\u0001\u0000"+
+		"\u0000\u0000\u001a\u0018\u0001\u0000\u0000\u0000\u001a\u001b\u0001\u0000"+
+		"\u0000\u0000\u001b\u001d\u0001\u0000\u0000\u0000\u001c\u001a\u0001\u0000"+
+		"\u0000\u0000\u001d\u001e\u0005\u0003\u0000\u0000\u001e\u001f\u0005\u0002"+
+		"\u0000\u0000\u001f \u0006\u0000\uffff\uffff\u0000 \u0001\u0001\u0000\u0000"+
+		"\u0000!$\u0003\u0004\u0002\u0000\"$\u0003\u0006\u0003\u0000#!\u0001\u0000"+
+		"\u0000\u0000#\"\u0001\u0000\u0000\u0000$\u0003\u0001\u0000\u0000\u0000"+
+		"%&\u0005\u0004\u0000\u0000&\'\u0005\u0018\u0000\u0000\'1\u0006\u0002\uffff"+
+		"\uffff\u0000()\u0005\u0005\u0000\u0000)*\u0005\u0018\u0000\u0000*1\u0006"+
+		"\u0002\uffff\uffff\u0000+,\u0005\u0006\u0000\u0000,1\u0006\u0002\uffff"+
+		"\uffff\u0000-.\u0005\u0007\u0000\u0000./\u0005\u0018\u0000\u0000/1\u0006"+
+		"\u0002\uffff\uffff\u00000%\u0001\u0000\u0000\u00000(\u0001\u0000\u0000"+
+		"\u00000+\u0001\u0000\u0000\u00000-\u0001\u0000\u0000\u00001\u0005\u0001"+
+		"\u0000\u0000\u000023\u0005\b\u0000\u000034\u0005\t\u0000\u000045\u0006"+
+		"\u0003\uffff\uffff\u000056\u0003\b\u0004\u000068\u0003\n\u0005\u00007"+
+		"9\u0003\f\u0006\u000087\u0001\u0000\u0000\u00009:\u0001\u0000\u0000\u0000"+
+		":8\u0001\u0000\u0000\u0000:;\u0001\u0000\u0000\u0000;?\u0001\u0000\u0000"+
+		"\u0000<>\u0003\u000e\u0007\u0000=<\u0001\u0000\u0000\u0000>A\u0001\u0000"+
+		"\u0000\u0000?=\u0001\u0000\u0000\u0000?@\u0001\u0000\u0000\u0000@B\u0001"+
+		"\u0000\u0000\u0000A?\u0001\u0000\u0000\u0000BC\u0005\b\u0000\u0000CD\u0005"+
+		"\u0003\u0000\u0000DE\u0006\u0003\uffff\uffff\u0000E\u0007\u0001\u0000"+
+		"\u0000\u0000FG\u0005\n\u0000\u0000GH\u0005\u0017\u0000\u0000HI\u0006\u0004"+
+		"\uffff\uffff\u0000I\t\u0001\u0000\u0000\u0000JK\u0005\u000b\u0000\u0000"+
+		"KL\u0005\u0017\u0000\u0000LM\u0006\u0005\uffff\uffff\u0000M\u000b\u0001"+
+		"\u0000\u0000\u0000NO\u0005\f\u0000\u0000OP\u0005\u0017\u0000\u0000PT\u0003"+
+		"\u0010\b\u0000QS\u0003\u0012\t\u0000RQ\u0001\u0000\u0000\u0000SV\u0001"+
+		"\u0000\u0000\u0000TR\u0001\u0000\u0000\u0000TU\u0001\u0000\u0000\u0000"+
+		"UW\u0001\u0000\u0000\u0000VT\u0001\u0000\u0000\u0000WX\u0006\u0006\uffff"+
+		"\uffff\u0000X\r\u0001\u0000\u0000\u0000YZ\u0005\r\u0000\u0000Z[\u0005"+
+		"\u0017\u0000\u0000[\\\u0005\u000e\u0000\u0000\\]\u0005\u0017\u0000\u0000"+
+		"]^\u0005\u000f\u0000\u0000^_\u0005\u0017\u0000\u0000_`\u0006\u0007\uffff"+
+		"\uffff\u0000`\u000f\u0001\u0000\u0000\u0000ab\u0007\u0000\u0000\u0000"+
+		"b\u0011\u0001\u0000\u0000\u0000cd\u0007\u0001\u0000\u0000d\u0013\u0001"+
+		"\u0000\u0000\u0000\u0006\u001a#0:?T";
 	public static final ATN _ATN =
 		new ATNDeserializer().deserialize(_serializedATN.toCharArray());
 	static {

@@ -1,4 +1,9 @@
 // Generated from WebGen.g4 by ANTLR 4.13.2
+
+import org.antlr.v4.runtime.*;
+import java.io.*;
+import java.util.*;
+
 import org.antlr.v4.runtime.tree.ParseTreeListener;
 
 /**
@@ -27,65 +32,25 @@ public interface WebGenListener extends ParseTreeListener {
 	 */
 	void exitElement(WebGenParser.ElementContext ctx);
 	/**
-	 * Enter a parse tree produced by the {@code Titulo}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
+	 * Enter a parse tree produced by {@link WebGenParser#uiElement}.
 	 * @param ctx the parse tree
 	 */
-	void enterTitulo(WebGenParser.TituloContext ctx);
+	void enterUiElement(WebGenParser.UiElementContext ctx);
 	/**
-	 * Exit a parse tree produced by the {@code Titulo}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
+	 * Exit a parse tree produced by {@link WebGenParser#uiElement}.
 	 * @param ctx the parse tree
 	 */
-	void exitTitulo(WebGenParser.TituloContext ctx);
+	void exitUiElement(WebGenParser.UiElementContext ctx);
 	/**
-	 * Enter a parse tree produced by the {@code Parrafo}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
+	 * Enter a parse tree produced by {@link WebGenParser#crudBlock}.
 	 * @param ctx the parse tree
 	 */
-	void enterParrafo(WebGenParser.ParrafoContext ctx);
+	void enterCrudBlock(WebGenParser.CrudBlockContext ctx);
 	/**
-	 * Exit a parse tree produced by the {@code Parrafo}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
+	 * Exit a parse tree produced by {@link WebGenParser#crudBlock}.
 	 * @param ctx the parse tree
 	 */
-	void exitParrafo(WebGenParser.ParrafoContext ctx);
-	/**
-	 * Enter a parse tree produced by the {@code Linea}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
-	 * @param ctx the parse tree
-	 */
-	void enterLinea(WebGenParser.LineaContext ctx);
-	/**
-	 * Exit a parse tree produced by the {@code Linea}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
-	 * @param ctx the parse tree
-	 */
-	void exitLinea(WebGenParser.LineaContext ctx);
-	/**
-	 * Enter a parse tree produced by the {@code Imagen}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
-	 * @param ctx the parse tree
-	 */
-	void enterImagen(WebGenParser.ImagenContext ctx);
-	/**
-	 * Exit a parse tree produced by the {@code Imagen}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
-	 * @param ctx the parse tree
-	 */
-	void exitImagen(WebGenParser.ImagenContext ctx);
-	/**
-	 * Enter a parse tree produced by the {@code BloqueCrud}
-	 * labeled alternative in {@link WebGenParser#crudBlock}.
-	 * @param ctx the parse tree
-	 */
-	void enterBloqueCrud(WebGenParser.BloqueCrudContext ctx);
-	/**
-	 * Exit a parse tree produced by the {@code BloqueCrud}
-	 * labeled alternative in {@link WebGenParser#crudBlock}.
-	 * @param ctx the parse tree
-	 */
-	void exitBloqueCrud(WebGenParser.BloqueCrudContext ctx);
+	void exitCrudBlock(WebGenParser.CrudBlockContext ctx);
 	/**
 	 * Enter a parse tree produced by {@link WebGenParser#dbDecl}.
 	 * @param ctx the parse tree

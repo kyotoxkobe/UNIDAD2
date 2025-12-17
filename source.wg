@@ -1,26 +1,17 @@
 Inicio pagina
-  titulo "Sistema de Gestion de Empleados"
+  titulo "Biblioteca Central Municipal"
+  imagen "https://inmofotos.es/wp-content/uploads/2021/10/foto-retrato-de-como-hacer-buenas-fotos-a-personas-1200x900.jpg"
   linea
-  parrafo "Utilice este sistema para administrar la nomina."
-  parrafo "Esta es una prueba del crud."
-  
-  crud inicio
-    bdd EmpresaDB
-    tabla Departamentos
-    campo Nombre Texto Requerido Unico
-    campo DireccionDepa Texto Requerido Unico
-    campo Presupuesto Decimal
-  crud fin
+  parrafo "Administracion de catalogo de libros y autores."
 
   crud inicio
-    bdd EmpresaDB
-    tabla Empleados
+    bdd tiendaDb
+    tabla Productos
     campo Nombre Texto Requerido
-    campo FechaIngreso Fecha
-    campo Direccion Texto Requerido
-    campo CP Texto Requerido
-    campo Salario Decimal
-    campo EsActivo Booleano
-    relacion DepartamentoID referencia Departamentos.id
+    campo Precio Texto
+   campo Ubicacion Texto
+  campo Categoria Texto
   crud fin
+
+
 fin pagina

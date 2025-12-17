@@ -1,4 +1,9 @@
 // Generated from WebGen.g4 by ANTLR 4.13.2
+
+import org.antlr.v4.runtime.*;
+import java.io.*;
+import java.util.*;
+
 import org.antlr.v4.runtime.tree.ParseTreeVisitor;
 
 /**
@@ -22,40 +27,17 @@ public interface WebGenVisitor<T> extends ParseTreeVisitor<T> {
 	 */
 	T visitElement(WebGenParser.ElementContext ctx);
 	/**
-	 * Visit a parse tree produced by the {@code Titulo}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
+	 * Visit a parse tree produced by {@link WebGenParser#uiElement}.
 	 * @param ctx the parse tree
 	 * @return the visitor result
 	 */
-	T visitTitulo(WebGenParser.TituloContext ctx);
+	T visitUiElement(WebGenParser.UiElementContext ctx);
 	/**
-	 * Visit a parse tree produced by the {@code Parrafo}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
+	 * Visit a parse tree produced by {@link WebGenParser#crudBlock}.
 	 * @param ctx the parse tree
 	 * @return the visitor result
 	 */
-	T visitParrafo(WebGenParser.ParrafoContext ctx);
-	/**
-	 * Visit a parse tree produced by the {@code Linea}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
-	 * @param ctx the parse tree
-	 * @return the visitor result
-	 */
-	T visitLinea(WebGenParser.LineaContext ctx);
-	/**
-	 * Visit a parse tree produced by the {@code Imagen}
-	 * labeled alternative in {@link WebGenParser#uiElement}.
-	 * @param ctx the parse tree
-	 * @return the visitor result
-	 */
-	T visitImagen(WebGenParser.ImagenContext ctx);
-	/**
-	 * Visit a parse tree produced by the {@code BloqueCrud}
-	 * labeled alternative in {@link WebGenParser#crudBlock}.
-	 * @param ctx the parse tree
-	 * @return the visitor result
-	 */
-	T visitBloqueCrud(WebGenParser.BloqueCrudContext ctx);
+	T visitCrudBlock(WebGenParser.CrudBlockContext ctx);
 	/**
 	 * Visit a parse tree produced by {@link WebGenParser#dbDecl}.
 	 * @param ctx the parse tree
